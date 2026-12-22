@@ -267,6 +267,8 @@
   }
   .stepper:hover{filter:brightness(0.96);}
   .stepper:active{transform:scale(0.94);}
+  .confirm-btn{border-color:var(--accent); color:var(--accent); font-size:18px;}
+  .confirm-btn:hover{background:var(--accent-pale);}
   /* stepper buttons match the same status colour as the card/pill */
   .today-card.status-under .stepper{ border-color:var(--accent); color:var(--accent); background:var(--paper); }
   .today-card.status-near .stepper{ border-color:var(--highlight); color:var(--highlight); background:var(--paper); }
@@ -1683,6 +1685,7 @@ function renderToday(){
         <button class="stepper" id="weightMinusBtn" aria-label="Decrease weight">&minus;</button>
         <input type="number" step="0.1" inputmode="decimal" class="weight-input" id="todayWeightInput" placeholder="kg" value="${displayWeight ?? ''}">
         <button class="stepper" id="weightPlusBtn" aria-label="Increase weight">+</button>
+        ${lastWeight!==null ? `<button class="stepper confirm-btn" id="weightConfirmBtn" aria-label="Confirm weight unchanged" title="Same as last time">&#10003;</button>` : ''}
       </div>
       <div class="today-sub">${lastWeight!==null ? `Last recorded: ${trimNum(lastWeight)}kg` : 'No previous weight on record yet'}</div>
     </section>
@@ -1695,6 +1698,7 @@ function renderToday(){
         <button class="stepper" id="waistMinusBtn" aria-label="Decrease waist">&minus;</button>
         <input type="number" step="1" inputmode="numeric" class="weight-input" id="todayWaistInput" placeholder="cm" value="${displayWaist!==null ? Math.round(displayWaist) : ''}">
         <button class="stepper" id="waistPlusBtn" aria-label="Increase waist">+</button>
+        ${lastWaist!==null ? `<button class="stepper confirm-btn" id="waistConfirmBtn" aria-label="Confirm waist unchanged" title="Same as last time">&#10003;</button>` : ''}
       </div>
       <div class="today-sub">${
         typeof week.startWaist==='number' ? `Captured today: ${trimNum(week.startWaist)}cm — editable until midnight`
@@ -1720,6 +1724,12 @@ function renderToday(){
     const base = typeof dayWeight==='number' ? dayWeight : (lastWeight ?? 0);
     tryCommitDailyWeight(weekIdx, dayIdx, Math.round((base+0.1)*10)/10, renderAll);
   });
+  const weightConfirmBtn = document.getElementById('weightConfirmBtn');
+  if(weightConfirmBtn){
+    weightConfirmBtn.addEventListener('click', ()=>{
+      tryCommitDailyWeight(weekIdx, dayIdx, lastWeight, renderAll);
+    });
+  }
 
   if(needsWaist){
     const waistInput = document.getElementById('todayWaistInput');
@@ -1744,6 +1754,12 @@ function renderToday(){
       const base = isNaN(typed) ? (lastWaist ?? 0) : typed;
       commitWaist(Math.round(base+1));
     });
+    const waistConfirmBtn = document.getElementById('waistConfirmBtn');
+    if(waistConfirmBtn){
+      waistConfirmBtn.addEventListener('click', ()=>{
+        commitWaist(Math.round(lastWaist));
+      });
+    }
   }
 
   const grid = document.getElementById('todayGrid');
