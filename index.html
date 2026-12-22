@@ -2296,7 +2296,7 @@ function renderHistory(){
                 <td>${r.i+1}</td>
                 <td>${fmtDate(r.m.date)}</td>
                 <td>${r.m.weight.toFixed(1)} kg</td>
-                <td>${r.m.waist.toFixed(0)} cm</td>
+                <td>${r.m.waist!==null? r.m.waist.toFixed(0)+' cm':'—'}</td>
                 <td>${r.m.waistPct!==null? r.m.waistPct.toFixed(1)+'%':'—'}</td>
                 <td>${r.m.bmi!==null? r.m.bmi.toFixed(1):'—'}</td>
                 <td>${r.m.energy!==null? r.m.energy.toLocaleString():'—'}</td>
