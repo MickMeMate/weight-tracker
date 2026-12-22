@@ -154,6 +154,16 @@
   .activity-legend{margin-top:4px;}
   .activity-legend summary{font-size:12.5px; color:var(--accent); cursor:pointer; -webkit-tap-highlight-color:transparent;}
   .activity-legend summary:hover{text-decoration:underline;}
+  .version-history summary{font-size:13.5px; color:var(--accent); cursor:pointer; font-weight:600; -webkit-tap-highlight-color:transparent;}
+  .version-history summary:hover{text-decoration:underline;}
+  .version-history{margin-top:10px;}
+  .changelog-entry{margin-top:14px; padding-top:14px; border-top:1px solid var(--line);}
+  .changelog-entry:first-child{margin-top:12px; padding-top:0; border-top:none;}
+  .changelog-entry .version-head{font-weight:600; color:var(--ink); font-size:13px;}
+  .changelog-entry .version-date{color:var(--ink-soft); font-size:12px; margin-left:6px;}
+  .changelog-entry ul{margin:6px 0 0; padding-left:18px; font-size:12.5px; color:var(--ink-soft);}
+  .changelog-entry li{margin-bottom:3px;}
+  .changelog-github-link{display:inline-block; margin-top:14px; font-size:12.5px; color:var(--accent);}
 
   .toast{
     position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
@@ -491,6 +501,23 @@ const WHTR_ZONE_LABELS = ['Too slender','Healthy range','Elevated risk','Higher 
    so a value's position on the ring is meaningful, not just its colour. */
 const GAUGE_BMI_MIN = 15, GAUGE_BMI_MAX = 40;
 const GAUGE_WHTR_MIN = 0.35, GAUGE_WHTR_MAX = 0.70;
+
+/* Manual changelog shown in Settings > Version history. Add a new entry
+   (newest first) and bump sw.js's CACHE_NAME every time you redeploy —
+   that's what lets you tell, from the "App version" line just above this
+   section, whether a given device has actually picked up this entry yet. */
+const CHANGELOG = [
+  { version:'weight-tracker-v22', date:'2026-12-22', notes:[
+    'Added a Confirm button next to the weight/waist steppers to log an unchanged value with one tap',
+    'Fixed the Log Book tab not showing any rows once the current week had a weight but no waist yet',
+    'Settings now shows the running sw.js cache version, so you can tell when a device has refreshed',
+    'BMI and waist-to-height gauges now show the current value\u2019s actual position and a target marker, plus tick lines at each category boundary'
+  ]}
+];
+/* Link to the full commit-by-commit history on GitHub for anything not
+   covered by the summary above. Update owner/repo here if the project
+   ever moves. */
+const CHANGELOG_REPO_URL = 'https://github.com/mickmemate/weight-tracker';
 
 /* Reorderable dashboard sections. Each id maps to one self-contained chunk
    of renderDash()'s markup; this array is both the catalogue of valid ids
@@ -2469,6 +2496,16 @@ function renderSettings(){
       <h2>App version</h2>
       <div class="sub">The sw.js cache version currently controlling this page — compare it to what you last deployed to check whether this device has picked up the latest update yet.</div>
       <div class="today-sub">Running version: <strong id="swVersionText">${swVersion ?? 'Checking…'}</strong></div>
+
+      <details class="version-history">
+        <summary>Version history</summary>
+        ${CHANGELOG.map(entry=>`
+          <div class="changelog-entry">
+            <span class="version-head">${entry.version}</span><span class="version-date">${fmtDate(entry.date)}</span>
+            <ul>${entry.notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+          </div>`).join('')}
+        <a class="changelog-github-link" href="${CHANGELOG_REPO_URL}/commits" target="_blank" rel="noopener">View full commit history on GitHub &rarr;</a>
+      </details>
     </section>
   `;
 
