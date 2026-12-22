@@ -486,6 +486,12 @@ const BMI_UNDER = 18.5, BMI_NORMAL = 24.9, BMI_OVER = 29.9, BMI_OBESE = 35;
 const WHTR_LOW = 0.4, WHTR_HEALTHY_MAX = 0.5, WHTR_ELEVATED_MAX = 0.6;
 const WHTR_ZONE_LABELS = ['Too slender','Healthy range','Elevated risk','Higher risk'];
 
+/* Scale endpoints the BMI/WHtR gauges map onto their 270° arc — wide enough
+   to comfortably cover the clinical bands above with headroom at both ends,
+   so a value's position on the ring is meaningful, not just its colour. */
+const GAUGE_BMI_MIN = 15, GAUGE_BMI_MAX = 40;
+const GAUGE_WHTR_MIN = 0.35, GAUGE_WHTR_MAX = 0.70;
+
 /* Reorderable dashboard sections. Each id maps to one self-contained chunk
    of renderDash()'s markup; this array is both the catalogue of valid ids
    (used to validate/repair STATE.settings.dashOrder) and the default order
@@ -1200,48 +1206,64 @@ function donut(container, {achieved, size=120}){
   container.appendChild(svg);
 }
 
-function renderBmiGauge(container, bmi){
+/* Shared geometry for both circular gauges below: a 270° ring (the same
+   -225deg-rotated, 0.75-of-circumference arc as before), except now the
+   coloured arc's LENGTH tracks the current value's actual position between
+   min and max — it used to always draw the full 270°, which coloured the
+   ring by zone but never actually showed where the value sat. A second,
+   separately-coloured dot marks the target's position on the same ring, so
+   current and target are both visible, each in their own colour, on one
+   scale. Returns the marker's (x,y) so callers can place a target dot. */
+function gaugeArcPoint(cx, cy, r, pos){
+  const angleDeg = -225 + 270*pos;
+  const angleRad = angleDeg * Math.PI/180;
+  return { x: cx + r*Math.cos(angleRad), y: cy + r*Math.sin(angleRad) };
+}
+function drawGauge(container, {value, target, min, max, valueText, zoneLabel, color}){
   container.innerHTML='';
+  const pos = Math.max(0, Math.min(1, (value-min)/(max-min)));
+  const targetPos = Math.max(0, Math.min(1, (target-min)/(max-min)));
+  const size=120;
+  const svg = svgEl('svg',{viewBox:`0 0 ${size} ${size}`, width:size, height:size});
+  const r=size/2-10, cx=size/2, cy=size/2, circ=2*Math.PI*r;
+  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:themeVar('accent-pale'),'stroke-width':14}));
+  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:color,'stroke-width':14,
+    'stroke-dasharray':`${circ*0.75*pos} ${circ}`,'stroke-linecap':'round',transform:`rotate(-225 ${cx} ${cy})`}));
+  const targetPt = gaugeArcPoint(cx, cy, r, targetPos);
+  svg.appendChild(svgEl('circle',{cx:targetPt.x,cy:targetPt.y,r:7,fill:themeVar('warn'),stroke:themeVar('paper'),'stroke-width':2}));
+  const txt = svgEl('text',{x:cx,y:cy,'text-anchor':'middle','font-size':20,'font-family':'Georgia, serif',fill:themeVar('ink')});
+  txt.textContent = valueText;
+  svg.appendChild(txt);
+  const txt2 = svgEl('text',{x:cx,y:cy+18,'text-anchor':'middle','font-size':10,fill:themeVar('ink-soft')});
+  txt2.textContent = zoneLabel;
+  svg.appendChild(txt2);
+  container.appendChild(svg);
+}
+
+function renderBmiGauge(container, bmi, targetBmi){
   let zone = 'Normal', color=themeVar('accent');
   if(bmi < BMI_UNDER){ zone='Underweight'; color=themeVar('highlight'); }
   else if(bmi < BMI_NORMAL){ zone='Normal'; color=themeVar('accent'); }
   else if(bmi < BMI_OVER){ zone='Overweight'; color=themeVar('highlight'); }
   else { zone='Obese'; color=themeVar('warn'); }
-  const size=120;
-  const svg = svgEl('svg',{viewBox:`0 0 ${size} ${size}`, width:size, height:size});
-  const r=size/2-10, cx=size/2, cy=size/2;
-  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:themeVar('accent-pale'),'stroke-width':14}));
-  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:color,'stroke-width':14,'stroke-dasharray':`${2*Math.PI*r*0.75} ${2*Math.PI*r}`,'stroke-linecap':'round',transform:`rotate(-225 ${cx} ${cy})`}));
-  const txt = svgEl('text',{x:cx,y:cy,'text-anchor':'middle','font-size':20,'font-family':'Georgia, serif',fill:themeVar('ink')});
-  txt.textContent = bmi.toFixed(1);
-  svg.appendChild(txt);
-  const txt2 = svgEl('text',{x:cx,y:cy+18,'text-anchor':'middle','font-size':10,fill:themeVar('ink-soft')});
-  txt2.textContent = zone;
-  svg.appendChild(txt2);
-  container.appendChild(svg);
+  drawGauge(container, {
+    value:bmi, target:targetBmi, min:GAUGE_BMI_MIN, max:GAUGE_BMI_MAX,
+    valueText:bmi.toFixed(1), zoneLabel:zone, color
+  });
 }
 
 /* same visual language as the BMI gauge, but for waist-to-height ratio,
    shown as a percentage with its guideline zone label underneath */
-function renderWhtrGauge(container, whtr){
-  container.innerHTML='';
+function renderWhtrGauge(container, whtr, targetWhtr){
   let zone = WHTR_ZONE_LABELS[1], color=themeVar('accent');
   if(whtr < WHTR_LOW){ zone=WHTR_ZONE_LABELS[0]; color=themeVar('highlight'); }
   else if(whtr < WHTR_HEALTHY_MAX){ zone=WHTR_ZONE_LABELS[1]; color=themeVar('accent'); }
   else if(whtr < WHTR_ELEVATED_MAX){ zone=WHTR_ZONE_LABELS[2]; color=themeVar('highlight'); }
   else { zone=WHTR_ZONE_LABELS[3]; color=themeVar('warn'); }
-  const size=120;
-  const svg = svgEl('svg',{viewBox:`0 0 ${size} ${size}`, width:size, height:size});
-  const r=size/2-10, cx=size/2, cy=size/2;
-  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:themeVar('accent-pale'),'stroke-width':14}));
-  svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:color,'stroke-width':14,'stroke-dasharray':`${2*Math.PI*r*0.75} ${2*Math.PI*r}`,'stroke-linecap':'round',transform:`rotate(-225 ${cx} ${cy})`}));
-  const txt = svgEl('text',{x:cx,y:cy,'text-anchor':'middle','font-size':20,'font-family':'Georgia, serif',fill:themeVar('ink')});
-  txt.textContent = (whtr*100).toFixed(1)+'%';
-  svg.appendChild(txt);
-  const txt2 = svgEl('text',{x:cx,y:cy+18,'text-anchor':'middle','font-size':10,fill:themeVar('ink-soft')});
-  txt2.textContent = zone;
-  svg.appendChild(txt2);
-  container.appendChild(svg);
+  drawGauge(container, {
+    value:whtr, target:targetWhtr, min:GAUGE_WHTR_MIN, max:GAUGE_WHTR_MAX,
+    valueText:(whtr*100).toFixed(1)+'%', zoneLabel:zone, color
+  });
 }
 
 /* =========================================================================
@@ -1260,6 +1282,7 @@ function renderDash(){
   const cur = weekMetrics(idx);
   const start = weekMetrics(firstLoggedWeekIndex());
   const weightAchievedPct = (start.weight - cur.weight) / (start.weight - s.goalWeight);
+  const goalBmi = s.goalWeight / Math.pow(s.height/100, 2);
 
   /* Waist is still a once-weekly manual entry, so the week with the latest
      weight reading may not have a waist reading yet — these are tracked
@@ -1383,8 +1406,8 @@ function renderDash(){
 
     gauges: `
     <div class="grid4">
-      <section class="block"><h2>BMI</h2><div class="sub">Current: ${cur.bmi.toFixed(1)}</div><div id="donutBmiWrap" style="display:flex;justify-content:center;"></div></section>
-      <section class="block"><h2>Waist-to-height</h2><div class="sub">Current ratio</div>${hasWaist ? `<div id="gaugeWhtrWrap" style="display:flex;justify-content:center;"></div>` : `<p class="empty-note">No waist data yet</p>`}</section>
+      <section class="block"><h2>BMI</h2><div class="sub">Current: ${cur.bmi.toFixed(1)} · <span style="color:${themeVar('warn')}">&#9679;</span> target: ${goalBmi.toFixed(1)}</div><div id="donutBmiWrap" style="display:flex;justify-content:center;"></div></section>
+      <section class="block"><h2>Waist-to-height</h2><div class="sub">Current ratio ${hasWaist?`· <span style="color:${themeVar('warn')}">&#9679;</span> target: ${WAIST_HEIGHT_GOAL_PCT}%`:''}</div>${hasWaist ? `<div id="gaugeWhtrWrap" style="display:flex;justify-content:center;"></div>` : `<p class="empty-note">No waist data yet</p>`}</section>
       <section class="block"><h2>Weight goal progress</h2><div class="sub">Achieved vs remaining</div><div id="donutWeightWrap" style="display:flex;justify-content:center;"></div></section>
       <section class="block"><h2>Waist goal progress</h2><div class="sub">Achieved vs remaining (vs the 50% target)</div>${hasWaist ? `<div id="donutWaistWrap" style="display:flex;justify-content:center;"></div>` : `<p class="empty-note">No waist data yet</p>`}</section>
     </div>`,
@@ -1470,10 +1493,10 @@ function renderDash(){
 
   el.innerHTML = tilesHtml;
 
-  renderBmiGauge(document.getElementById('donutBmiWrap'), cur.bmi);
+  renderBmiGauge(document.getElementById('donutBmiWrap'), cur.bmi, goalBmi);
   donut(document.getElementById('donutWeightWrap'), {achieved:weightAchievedPct});
   if(hasWaist){
-    renderWhtrGauge(document.getElementById('gaugeWhtrWrap'), waistCur.whtr);
+    renderWhtrGauge(document.getElementById('gaugeWhtrWrap'), waistCur.whtr, WAIST_HEIGHT_GOAL_PCT/100);
     donut(document.getElementById('donutWaistWrap'), {achieved:waistAchievedPct});
   }
 
