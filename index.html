@@ -1219,7 +1219,7 @@ function gaugeArcPoint(cx, cy, r, pos){
   const angleRad = angleDeg * Math.PI/180;
   return { x: cx + r*Math.cos(angleRad), y: cy + r*Math.sin(angleRad) };
 }
-function drawGauge(container, {value, target, min, max, valueText, zoneLabel, color}){
+function drawGauge(container, {value, target, min, max, valueText, zoneLabel, color, thresholds=[]}){
   container.innerHTML='';
   const pos = Math.max(0, Math.min(1, (value-min)/(max-min)));
   const targetPos = Math.max(0, Math.min(1, (target-min)/(max-min)));
@@ -1229,6 +1229,15 @@ function drawGauge(container, {value, target, min, max, valueText, zoneLabel, co
   svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:themeVar('accent-pale'),'stroke-width':14}));
   svg.appendChild(svgEl('circle',{cx,cy,r,fill:'none',stroke:color,'stroke-width':14,
     'stroke-dasharray':`${circ*0.75*pos} ${circ}`,'stroke-linecap':'round',transform:`rotate(-225 ${cx} ${cy})`}));
+  /* Zone-boundary ticks — short radial lines crossing the ring at each
+     threshold between bands (e.g. BMI_UNDER/NORMAL/OVER), drawn on top of
+     the coloured arc so they stay visible however far the arc fills. */
+  thresholds.forEach(t=>{
+    const p = Math.max(0, Math.min(1, (t-min)/(max-min)));
+    const inner = gaugeArcPoint(cx, cy, r-8, p);
+    const outer = gaugeArcPoint(cx, cy, r+8, p);
+    svg.appendChild(svgEl('line',{x1:inner.x,y1:inner.y,x2:outer.x,y2:outer.y,stroke:themeVar('ink'),'stroke-width':2,opacity:0.55}));
+  });
   const targetPt = gaugeArcPoint(cx, cy, r, targetPos);
   svg.appendChild(svgEl('circle',{cx:targetPt.x,cy:targetPt.y,r:7,fill:themeVar('warn'),stroke:themeVar('paper'),'stroke-width':2}));
   const txt = svgEl('text',{x:cx,y:cy,'text-anchor':'middle','font-size':20,'font-family':'Georgia, serif',fill:themeVar('ink')});
@@ -1248,7 +1257,8 @@ function renderBmiGauge(container, bmi, targetBmi){
   else { zone='Obese'; color=themeVar('warn'); }
   drawGauge(container, {
     value:bmi, target:targetBmi, min:GAUGE_BMI_MIN, max:GAUGE_BMI_MAX,
-    valueText:bmi.toFixed(1), zoneLabel:zone, color
+    valueText:bmi.toFixed(1), zoneLabel:zone, color,
+    thresholds:[BMI_UNDER, BMI_NORMAL, BMI_OVER]
   });
 }
 
@@ -1262,7 +1272,8 @@ function renderWhtrGauge(container, whtr, targetWhtr){
   else { zone=WHTR_ZONE_LABELS[3]; color=themeVar('warn'); }
   drawGauge(container, {
     value:whtr, target:targetWhtr, min:GAUGE_WHTR_MIN, max:GAUGE_WHTR_MAX,
-    valueText:(whtr*100).toFixed(1)+'%', zoneLabel:zone, color
+    valueText:(whtr*100).toFixed(1)+'%', zoneLabel:zone, color,
+    thresholds:[WHTR_LOW, WHTR_HEALTHY_MAX, WHTR_ELEVATED_MAX]
   });
 }
 
