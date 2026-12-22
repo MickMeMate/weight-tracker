@@ -2152,6 +2152,11 @@ function updateExerciseTotal(weekIdx, dayIdx){
    VIEW: WEEK LOG
    ========================================================================= */
 let currentWeekIdx = null;
+/* Reported back by sw.js (see the registration script near the end of this
+   file) — declared here, not there, because renderAll() below calls
+   renderSettings() synchronously during the very first page load, which
+   runs before that later <script> block has executed. */
+let swVersion = null;
 
 function renderWeek(){
   if(currentWeekIdx === null) currentWeekIdx = todayLocation().weekIdx;
@@ -2425,7 +2430,15 @@ function renderSettings(){
       </div>
       <input type="file" id="importFile" accept="application/json" style="display:none;">
     </section>
+
+    <section class="block">
+      <h2>App version</h2>
+      <div class="sub">The sw.js cache version currently controlling this page — compare it to what you last deployed to check whether this device has picked up the latest update yet.</div>
+      <div class="today-sub">Running version: <strong id="swVersionText">${swVersion ?? 'Checking…'}</strong></div>
+    </section>
   `;
+
+  if(typeof requestSwVersion === 'function') requestSwVersion();
 
   el.querySelectorAll('.theme-card').forEach(card=>{
     card.addEventListener('click', ()=>{
@@ -2890,6 +2903,15 @@ renderAll();
 </script>
 
 <script>
+/* Called by renderSettings() too (each time the Settings tab is opened) so
+   the displayed version re-checks itself rather than only ever showing
+   whatever was true at page load. No-ops quietly if SW isn't supported or
+   no worker is controlling the page yet. */
+function requestSwVersion(){
+  if(!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+  navigator.serviceWorker.controller.postMessage({type:'GET_VERSION'});
+}
+
 /* Register the service worker so the app keeps working offline once it has
    been opened at least once. Safe to no-op if the browser doesn't support it
    or if the page is opened from a plain file:// path (SWs need http(s)). */
@@ -2897,6 +2919,19 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('sw.js').catch(err=>console.warn('Service worker registration failed:', err));
   });
+
+  /* Lets the Settings tab show which sw.js version is actually controlling
+     this page right now (its CACHE_NAME), so a stale/not-yet-refreshed
+     install is visible rather than silently serving an old app shell. */
+  navigator.serviceWorker.addEventListener('message', e=>{
+    if(e.data && e.data.type==='VERSION'){
+      swVersion = e.data.version;
+      const el = document.getElementById('swVersionText');
+      if(el) el.textContent = swVersion;
+    }
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', requestSwVersion);
+  window.addEventListener('load', requestSwVersion);
 }
 </script>
 </body>
