@@ -4,7 +4,7 @@
    All real data still lives in localStorage on the device — this worker
    never touches app data, only the static files (html/manifest/icons). */
 
-const CACHE_NAME = 'weight-tracker-v22'; /* bump this string whenever you redeploy index.html so the new version is fetched */
+const CACHE_NAME = 'weight-tracker-v23'; /* bump this string whenever you redeploy index.html so the new version is fetched */
 const APP_SHELL = [
   './',
   './index.html',
@@ -45,4 +45,14 @@ self.addEventListener('fetch', event => {
       return cached || network;
     })
   );
+});
+
+/* Lets index.html ask "which version is actually running right now?" —
+   answers with the exact CACHE_NAME string above, so the Settings tab can
+   show it and you can tell whether a redeploy has actually taken effect
+   on this device yet, rather than guessing from the cached page alone. */
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'GET_VERSION') {
+    event.source.postMessage({ type: 'VERSION', version: CACHE_NAME });
+  }
 });
